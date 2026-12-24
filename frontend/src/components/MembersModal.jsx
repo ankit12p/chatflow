@@ -1,22 +1,26 @@
 import { useEffect, useState } from 'react'
-import { listMembers, addMember, removeMember } from '../api/rooms.js'
-import { searchUsers } from '../api/users.js'
+import { addMember, listMembers, removeMember } from '../api/rooms.js'
+import { apiFetch } from '../api/client.js'
+import Avatar from './Avatar.jsx'
 
-export default function MembersModal({ roomId, isOwner, onClose }) {
+export default function MembersModal({ room, currentUser, onClose, onMembersChanged }) {
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(new Set())
-
   const [query, setQuery] = useState('')
-  const [searchResults, setSearchResults] = useState([])
+  const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
+  const [busyId, setBusyId] = useState(null)
+
+  const isOwner = members.some(
+    (m) => m.username === currentUser?.username && m.role === 'OWNER'
+  ) || room?.createdByUsername === currentUser?.username
 
   async function loadMembers() {
     setLoading(true)
     setError(null)
     try {
-      const data = await listMembers(roomId)
+      const data = await listMembers(room.id)
       setMembers(data)
     } catch (err) {
       setError(err.message || 'Failed to load members')
@@ -25,137 +29,146 @@ export default function MembersModal({ roomId, isOwner, onClose }) {
     }
   }
 
-  useEffect(() => { loadMembers() }, [roomId])
+  useEffect(() => {
+    if (room?.id) {
+      loadMembers()
+    }
+  }, [room?.id])
 
   useEffect(() => {
-    const trimmed = query.trim()
-    if (!trimmed) { setSearchResults([]); return }
-    const timer = setTimeout(async () => {
-      setSearching(true)
-      try {
-        const data = await searchUsers(trimmed, { page: 0, size: 10 })
-        setSearchResults(data.content)
-      } catch (err) {
-        setSearchResults([])
-      } finally {
-        setSearching(false)
-      }
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [query])
+    if (!isOwner) return
+    let active = true
+    setSearching(true)
+    const timer = setTimeout(() => {
+      const qs = new URLSearchParams({ q: query.trim(), page: '0', size: '10' })
+      apiFetch(`/api/users/search?${qs.toString()}`)
+        .then((page) => {
+          if (active) setResults(page?.content || [])
+        })
+        .catch(() => {
+          if (active) setResults([])
+        })
+        .finally(() => {
+          if (active) setSearching(false)
+        })
+    }, 200)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [query, isOwner])
 
-  async function onAdd(user) {
-    setBusy(prev => new Set(prev).add(user.id))
+  async function handleAdd(userId) {
+    setBusyId(userId)
     setError(null)
     try {
-      await addMember(roomId, user.id)
+      await addMember(room.id, userId)
       await loadMembers()
-      setSearchResults(prev => prev.filter(u => u.id !== user.id))
+      onMembersChanged?.()
     } catch (err) {
       setError(err.message || 'Failed to add member')
     } finally {
-      setBusy(prev => { const n = new Set(prev); n.delete(user.id); return n })
+      setBusyId(null)
     }
   }
 
-  async function onRemove(userId) {
-    setBusy(prev => new Set(prev).add(userId))
+  async function handleRemove(userId) {
+    setBusyId(userId)
     setError(null)
     try {
-      await removeMember(roomId, userId)
+      await removeMember(room.id, userId)
       await loadMembers()
+      onMembersChanged?.()
     } catch (err) {
       setError(err.message || 'Failed to remove member')
     } finally {
-      setBusy(prev => { const n = new Set(prev); n.delete(userId); return n })
+      setBusyId(null)
     }
   }
 
-  const existingIds = new Set(members.map(m => m.userId))
-  const filteredResults = searchResults.filter(u => !existingIds.has(u.id))
+  const memberIds = new Set(members.map((m) => m.userId))
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>Members ({members.length})</h2>
-          <button className="modal-close" onClick={onClose}>✕</button>
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card profile-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="profile-modal-header" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <h3>Room Members</h3>
+            <p className="muted" style={{ margin: 0 }}>{room?.name}</p>
+          </div>
+          <button type="button" className="btn-secondary" onClick={onClose}>Close</button>
         </div>
 
         {error && <div className="error">{error}</div>}
 
         {isOwner && (
-          <div className="modal-section">
-            <h3>Add member</h3>
+          <div className="profile-field" style={{ marginBottom: '1rem' }}>
+            <span>Add member by username or name</span>
             <input
               type="text"
-              placeholder="Search by username or display name"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="modal-search"
-              autoFocus
+              placeholder="Search users..."
             />
-            {searching && <p className="muted">Searching...</p>}
-            {!searching && query.trim() && filteredResults.length === 0 && (
-              <p className="muted">No new users match &quot;{query.trim()}&quot;.</p>
-            )}
-            {filteredResults.length > 0 && (
-              <ul className="search-result-list">
-                {filteredResults.map((u) => (
-                  <li key={u.id} className="search-result-row">
-                    <div className="user-search-avatar">
-                      {(u.displayName || u.username)[0].toUpperCase()}
-                    </div>
-                    <div className="user-search-info">
-                      <div className="user-search-name">{u.displayName || u.username}</div>
-                      <div className="user-search-username">@{u.username}</div>
-                    </div>
-                    <button
-                      className="btn-primary"
-                      disabled={busy.has(u.id)}
-                      onClick={() => onAdd(u)}
+            {searching && <span className="muted">Searching...</span>}
+            {!searching && results.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.35rem' }}>
+                {results.slice(0, 5).map((u) => {
+                  const already = memberIds.has(u.id)
+                  return (
+                    <div
+                      key={u.id}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}
                     >
-                      {busy.has(u.id) ? '...' : 'Add'}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <Avatar name={u.displayName || u.username} src={u.avatarUrl} size={26} />
+                        <span>{u.displayName || u.username} (@{u.username})</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={already || busyId === u.id}
+                        onClick={() => handleAdd(u.id)}
+                      >
+                        {already ? 'Member' : busyId === u.id ? 'Adding...' : 'Add'}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
             )}
           </div>
         )}
 
-        <div className="modal-section">
-          <h3>Current members</h3>
-          {loading && <p className="muted">Loading...</p>}
-          {!loading && members.length === 0 && (
-            <p className="muted">No members.</p>
-          )}
-          {!loading && members.length > 0 && (
-            <ul className="member-list">
+        <div className="profile-field">
+          <span>Members ({members.length})</span>
+          {loading ? (
+            <p className="muted">Loading members...</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: '220px', overflowY: 'auto' }}>
               {members.map((m) => (
-                <li key={m.userId} className="member-row">
-                  <div className="user-search-avatar">
-                    {(m.displayName || m.username)[0].toUpperCase()}
-                  </div>
-                  <div className="user-search-info">
-                    <div className="user-search-name">
-                      {m.displayName || m.username}
-                      {m.role === 'OWNER' && <span className="member-role-badge">Owner</span>}
-                    </div>
-                    <div className="user-search-username">@{m.username}</div>
+                <div
+                  key={m.userId}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <Avatar name={m.displayName || m.username} size={28} />
+                    <span>{m.displayName || m.username}</span>
+                    {m.role === 'OWNER' && <span className="badge">Owner</span>}
                   </div>
                   {isOwner && m.role !== 'OWNER' && (
                     <button
-                      className="btn-danger-outline"
-                      disabled={busy.has(m.userId)}
-                      onClick={() => onRemove(m.userId)}
+                      type="button"
+                      className="btn-secondary"
+                      disabled={busyId === m.userId}
+                      onClick={() => handleRemove(m.userId)}
                     >
-                      {busy.has(m.userId) ? '...' : 'Remove'}
+                      {busyId === m.userId ? 'Removing...' : 'Remove'}
                     </button>
                   )}
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </div>
       </div>
