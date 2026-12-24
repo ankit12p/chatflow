@@ -15,6 +15,14 @@ function wsUrl() {
   return `${proto}//${window.location.host}/ws`
 }
 
+function formatTyping(typingUsers) {
+  const names = Object.values(typingUsers)
+  if (names.length === 0) return ''
+  if (names.length === 1) return `${names[0]} is typing…`
+  if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`
+  return `${names[0]} and ${names.length - 1} others are typing…`
+}
+
 export default function ChatView() {
   const { roomId } = useParams()
   const { token, user } = useAuth()
@@ -27,11 +35,24 @@ export default function ChatView() {
   const [error, setError] = useState(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const [typingUsers, setTypingUsers] = useState({})  // { username: displayName }
 
   const stompRef = useRef(null)
   const endRef = useRef(null)
+  const typingTimeoutsRef = useRef({})
+  const lastTypingSentRef = useRef(0)
+  const stopTypingTimerRef = useRef(null)
 
-  // --- Load room + history + online count on mount ---
+  // Reset typing state on room change
+  useEffect(() => {
+    Object.values(typingTimeoutsRef.current).forEach(clearTimeout)
+    typingTimeoutsRef.current = {}
+    clearTimeout(stopTypingTimerRef.current)
+    setTypingUsers({})
+    lastTypingSentRef.current = 0
+  }, [roomId])
+
+  // Load room + history + online count on mount
   useEffect(() => {
     let cancelled = false
     setLoading(true)
@@ -47,7 +68,6 @@ export default function ChatView() {
       .then(([roomData, history, onlineData]) => {
         if (cancelled) return
         setRoom(roomData)
-        // Backend returns DESC (newest first); reverse for display order.
         setMessages([...history.content].reverse())
         setOnlineCount(onlineData?.count ?? 0)
         setLoading(false)
@@ -63,7 +83,7 @@ export default function ChatView() {
     }
   }, [roomId])
 
-  // --- STOMP connection lifecycle ---
+  // STOMP connection lifecycle
   useEffect(() => {
     if (!token) return
 
@@ -75,6 +95,7 @@ export default function ChatView() {
       heartbeatOutgoing: 10000,
       onConnect: () => {
         setConnected(true)
+        // Messages
         client.subscribe(`/topic/room.${roomId}`, (frame) => {
           try {
             const msg = JSON.parse(frame.body)
@@ -82,8 +103,47 @@ export default function ChatView() {
               if (prev.some((m) => m.id === msg.id)) return prev
               return [...prev, msg]
             })
+            // Sending a message stops typing — clear indicator for that sender
+            setTypingUsers((prev) => {
+              if (prev[msg.senderUsername]) {
+                const next = { ...prev }
+                delete next[msg.senderUsername]
+                return next
+              }
+              return prev
+            })
           } catch (e) {
             console.error('Failed to parse STOMP message', e, frame.body)
+          }
+        })
+        // Typing indicators
+        client.subscribe(`/topic/room.${roomId}.typing`, (frame) => {
+          try {
+            const msg = JSON.parse(frame.body)
+            if (msg.username === user?.username) return  // ignore self
+            if (msg.typing) {
+              setTypingUsers((prev) => ({
+                ...prev,
+                [msg.username]: msg.displayName || msg.username,
+              }))
+              clearTimeout(typingTimeoutsRef.current[msg.username])
+              typingTimeoutsRef.current[msg.username] = setTimeout(() => {
+                setTypingUsers((prev) => {
+                  const next = { ...prev }
+                  delete next[msg.username]
+                  return next
+                })
+              }, 3000)
+            } else {
+              clearTimeout(typingTimeoutsRef.current[msg.username])
+              setTypingUsers((prev) => {
+                const next = { ...prev }
+                delete next[msg.username]
+                return next
+              })
+            }
+          } catch (e) {
+            console.error('Failed to parse typing event', e, frame.body)
           }
         })
       },
@@ -105,15 +165,43 @@ export default function ChatView() {
         // ignore
       }
       stompRef.current = null
+      Object.values(typingTimeoutsRef.current).forEach(clearTimeout)
+      typingTimeoutsRef.current = {}
+      clearTimeout(stopTypingTimerRef.current)
     }
-  }, [roomId, token])
+  }, [roomId, token, user?.username])
 
-  // --- Auto-scroll on new message ---
+  // Auto-scroll on new message
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages])
 
-  // --- Send ---
+  // Throttled typing indicator publish
+  function publishTyping(isTyping) {
+    const client = stompRef.current
+    if (!client || !client.connected) return
+    client.publish({
+      destination: `/app/rooms/${roomId}/typing`,
+      body: JSON.stringify({ typing: isTyping }),
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+
+  function onDraftChange(e) {
+    const value = e.target.value
+    setDraft(value)
+    if (!value.trim()) return  // no typing event for empty
+
+    const now = Date.now()
+    if (now - lastTypingSentRef.current > 1000) {
+      lastTypingSentRef.current = now
+      publishTyping(true)
+    }
+
+    clearTimeout(stopTypingTimerRef.current)
+    stopTypingTimerRef.current = setTimeout(() => publishTyping(false), 2000)
+  }
+
   function onSend(e) {
     e.preventDefault()
     const client = stompRef.current
@@ -128,6 +216,10 @@ export default function ChatView() {
         headers: { 'content-type': 'application/json' },
       })
       setDraft('')
+      // Stop typing indicator immediately
+      clearTimeout(stopTypingTimerRef.current)
+      publishTyping(false)
+      lastTypingSentRef.current = 0
     } finally {
       setSending(false)
     }
@@ -139,6 +231,8 @@ export default function ChatView() {
     if (onlineCount > 0) parts.push(`${onlineCount} online`)
     return parts.join(' · ')
   }, [connected, onlineCount])
+
+  const typingText = formatTyping(typingUsers)
 
   if (loading) {
     return (
@@ -196,11 +290,13 @@ export default function ChatView() {
         <div ref={endRef} />
       </div>
 
+      {typingText && <div className="typing-indicator">{typingText}</div>}
+
       <form className="chat-form" onSubmit={onSend}>
         <input
           type="text"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={onDraftChange}
           placeholder={connected ? 'Type a message...' : 'Connecting...'}
           disabled={!connected || sending}
           maxLength={2000}
