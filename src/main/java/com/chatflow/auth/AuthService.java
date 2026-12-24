@@ -3,6 +3,7 @@ package com.chatflow.auth;
 import com.chatflow.auth.dto.LoginRequest;
 import com.chatflow.auth.dto.LoginResponse;
 import com.chatflow.auth.dto.RegisterRequest;
+import com.chatflow.auth.dto.UpdateProfileRequest;
 import com.chatflow.auth.dto.UserResponse;
 import com.chatflow.user.User;
 import com.chatflow.user.UserRepository;
@@ -69,5 +70,26 @@ public class AuthService {
         User user = userOpt.get();
         String token = jwtService.generateToken(user);
         return LoginResponse.of(token, jwtService.getExpirationMs(), user);
+    }
+
+    @Transactional
+    public UserResponse updateProfile(User currentUser, UpdateProfileRequest request) {
+        User managed = userRepository.findById(currentUser.getId())
+            .orElseThrow(() -> new InvalidCredentialsException("User not found"));
+
+        if (request.displayName() != null) {
+            String trimmed = request.displayName().trim();
+            if (!trimmed.isEmpty()) {
+                managed.setDisplayName(trimmed);
+            }
+        }
+
+        if (request.avatarUrl() != null) {
+            String trimmedUrl = request.avatarUrl().trim();
+            managed.setAvatarUrl(trimmedUrl.isEmpty() ? null : trimmedUrl);
+        }
+
+        User saved = userRepository.save(managed);
+        return UserResponse.from(saved);
     }
 }
