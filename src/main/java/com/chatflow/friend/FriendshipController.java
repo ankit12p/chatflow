@@ -1,6 +1,7 @@
 package com.chatflow.friend;
 
 import com.chatflow.friend.dto.FriendResponse;
+import com.chatflow.friend.dto.FriendshipSuggestionResponse;
 import com.chatflow.user.User;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -46,5 +47,14 @@ public class FriendshipController {
     @Operation(summary = "List my friends")
     public List<FriendResponse> listFriends(@AuthenticationPrincipal User me) {
         return friendshipService.listFriends(me);
+    }
+
+    @GetMapping("/suggestions")
+    @Operation(summary = "People you may know — based on mutual friends")
+    public List<FriendshipSuggestionResponse> suggestions(
+        @RequestParam(defaultValue = "6") int limit,
+        @AuthenticationPrincipal User me
+    ) {
+        return friendshipService.getSuggestions(me, limit);
     }
 }
