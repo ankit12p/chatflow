@@ -1,0 +1,24 @@
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
+
+export default function NavBar() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  function onLogout() {
+    logout()
+    navigate('/login')
+  }
+
+  return (
+    <nav className="navbar">
+      <div className="navbar-brand">
+        <Link to="/rooms">ChatFlow</Link>
+      </div>
+      <div className="navbar-user">
+        <span>{user?.displayName || user?.username}</span>
+        <button onClick={onLogout}>Log out</button>
+      </div>
+    </nav>
+  )
+}
