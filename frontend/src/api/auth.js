@@ -11,3 +11,7 @@ export function login(payload) {
 export function me() {
   return apiFetch('/api/auth/me')
 }
+
+export function updateProfile(payload) {
+  return apiFetch('/api/auth/me', { method: 'PATCH', body: payload })
+}
