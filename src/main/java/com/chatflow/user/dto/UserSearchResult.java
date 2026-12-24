@@ -10,14 +10,16 @@ public record UserSearchResult(
     Long id,
     String username,
     String displayName,
-    String avatarUrl
+    String avatarUrl,
+    boolean isFriend
 ) {
-    public static UserSearchResult from(User u) {
+    public static UserSearchResult from(User u, boolean isFriend) {
         return new UserSearchResult(
             u.getId(),
             u.getUsername(),
             u.getDisplayName(),
-            u.getAvatarUrl()
+            u.getAvatarUrl(),
+            isFriend
         );
     }
 }

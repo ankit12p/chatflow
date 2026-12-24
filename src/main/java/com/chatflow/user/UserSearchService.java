@@ -1,5 +1,6 @@
 package com.chatflow.user;
 
+import com.chatflow.friend.FriendshipRepository;
 import com.chatflow.user.dto.UserSearchPageResponse;
 import com.chatflow.user.dto.UserSearchResult;
 import org.springframework.data.domain.Page;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class UserSearchService {
@@ -15,9 +17,11 @@ public class UserSearchService {
     private static final int MAX_PAGE_SIZE = 20;
 
     private final UserRepository userRepository;
+    private final FriendshipRepository friendshipRepository;
 
-    public UserSearchService(UserRepository userRepository) {
+    public UserSearchService(UserRepository userRepository, FriendshipRepository friendshipRepository) {
         this.userRepository = userRepository;
+        this.friendshipRepository = friendshipRepository;
     }
 
     @Transactional(readOnly = true)
@@ -35,8 +39,11 @@ public class UserSearchService {
             PageRequest.of(safePage, safeSize)
         );
 
+        // One query for all friend IDs of the current user, then in-memory lookup
+        Set<Long> friendIds = friendshipRepository.findFriendIdsForUser(currentUserId);
+
         List<UserSearchResult> content = result.getContent().stream()
-            .map(UserSearchResult::from)
+            .map(u -> UserSearchResult.from(u, friendIds.contains(u.getId())))
             .toList();
 
         return new UserSearchPageResponse(
