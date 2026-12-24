@@ -7,6 +7,7 @@ import RoomsPage from './pages/RoomsPage.jsx'
 import ChatView from './pages/ChatView.jsx'
 import DMsPage from './pages/DMsPage.jsx'
 import SearchUsers from './pages/SearchUsers.jsx'
+import FriendsPage from './pages/FriendsPage.jsx'
 
 export default function App() {
   return (
@@ -14,38 +15,11 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route
-          path="/rooms"
-          element={
-            <ProtectedRoute>
-              <RoomsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/rooms/:roomId"
-          element={
-            <ProtectedRoute>
-              <ChatView />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/dm"
-          element={
-            <ProtectedRoute>
-              <DMsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/users"
-          element={
-            <ProtectedRoute>
-              <SearchUsers />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/rooms" element={<ProtectedRoute><RoomsPage /></ProtectedRoute>} />
+        <Route path="/rooms/:roomId" element={<ProtectedRoute><ChatView /></ProtectedRoute>} />
+        <Route path="/dm" element={<ProtectedRoute><DMsPage /></ProtectedRoute>} />
+        <Route path="/users" element={<ProtectedRoute><SearchUsers /></ProtectedRoute>} />
+        <Route path="/friends" element={<ProtectedRoute><FriendsPage /></ProtectedRoute>} />
         <Route path="/" element={<Navigate to="/rooms" replace />} />
         <Route path="*" element={<Navigate to="/rooms" replace />} />
       </Routes>
