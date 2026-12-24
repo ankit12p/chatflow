@@ -1,5 +1,7 @@
 package com.chatflow.auth;
 
+import com.chatflow.auth.dto.LoginRequest;
+import com.chatflow.auth.dto.LoginResponse;
 import com.chatflow.auth.dto.RegisterRequest;
 import com.chatflow.auth.dto.UserResponse;
 import jakarta.validation.Valid;
@@ -23,5 +25,10 @@ public class AuthController {
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         UserResponse created = authService.register(request);
         return ResponseEntity.status(201).body(created);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok(authService.login(request));
     }
 }
