@@ -10,6 +10,7 @@ import com.chatflow.room.NotRoomMemberException;
 import com.chatflow.room.PrivateRoomJoinException;
 import com.chatflow.room.RoomNameTakenException;
 import com.chatflow.room.RoomNotFoundException;
+import com.chatflow.room.NotRoomOwnerException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -90,6 +91,11 @@ public class GlobalExceptionHandler {
         @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+        @ExceptionHandler(NotRoomOwnerException.class)
+    public ResponseEntity<Map<String, Object>> handleNotRoomOwner(NotRoomOwnerException ex) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {

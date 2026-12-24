@@ -83,4 +83,45 @@ public class RoomController {
         Set<String> users = presenceService.getOnlineUsers(id, user);
         return ResponseEntity.ok(new OnlineUsersResponse(id, users.size(), users));
     }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete a room (owner only — cascades messages and members)")
+    public ResponseEntity<Void> deleteRoom(
+        @PathVariable Long id,
+        @AuthenticationPrincipal User user
+    ) {
+        roomService.deleteRoom(id, user);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/members/{userId}")
+    @Operation(summary = "Add a member to a room (owner only, idempotent)")
+    public ResponseEntity<RoomMemberResponse> addMember(
+        @PathVariable Long id,
+        @PathVariable Long userId,
+        @AuthenticationPrincipal User user
+    ) {
+        return ResponseEntity.ok(roomService.addMember(id, userId, user));
+    }
+
+    @DeleteMapping("/{id}/members/me")
+    @Operation(summary = "Leave a room you joined (non-owner only)")
+    public ResponseEntity<Void> leaveRoom(
+        @PathVariable Long id,
+        @AuthenticationPrincipal User user
+    ) {
+        roomService.leaveRoom(id, user);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}/members/{userId}")
+    @Operation(summary = "Remove a member from a room (owner only)")
+    public ResponseEntity<Void> removeMember(
+        @PathVariable Long id,
+        @PathVariable Long userId,
+        @AuthenticationPrincipal User user
+    ) {
+        roomService.removeMember(id, userId, user);
+        return ResponseEntity.noContent().build();
+    }
 }
