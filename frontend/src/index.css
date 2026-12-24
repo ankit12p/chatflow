@@ -773,3 +773,38 @@ body {
 .btn-danger-outline:hover {
   background: #fee2e2;
 }
+
+/* ---------- Suggestions ---------- */
+
+.suggestions-section {
+  margin-bottom: 2rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.suggestions-section h2,
+.friends-section h2 {
+  font-size: 1.1rem;
+  margin: 0 0 1rem;
+  color: #334155;
+  font-weight: 600;
+}
+
+.suggestions-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px dashed #cbd5e1;
+}

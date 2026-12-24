@@ -11,3 +11,7 @@ export function addFriend(userId) {
 export function removeFriend(userId) {
   return apiFetch(`/api/friends/${userId}`, { method: 'DELETE' })
 }
+
+export function getSuggestions(limit = 6) {
+  return apiFetch(`/api/friends/suggestions?limit=${limit}`)
+}
