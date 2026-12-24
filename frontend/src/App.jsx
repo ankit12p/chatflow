@@ -5,6 +5,7 @@ import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import RoomsPage from './pages/RoomsPage.jsx'
 import ChatView from './pages/ChatView.jsx'
+import DMsPage from './pages/DMsPage.jsx'
 
 export default function App() {
   return (
@@ -25,6 +26,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ChatView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dm"
+          element={
+            <ProtectedRoute>
+              <DMsPage />
             </ProtectedRoute>
           }
         />

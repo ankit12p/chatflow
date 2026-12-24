@@ -14,6 +14,8 @@ export default function NavBar() {
     <nav className="navbar">
       <div className="navbar-brand">
         <Link to="/rooms">ChatFlow</Link>
+        <Link to="/rooms" className="nav-link">Rooms</Link>
+        <Link to="/dm" className="nav-link">DMs</Link>
       </div>
       <div className="navbar-user">
         <span>{user?.displayName || user?.username}</span>
