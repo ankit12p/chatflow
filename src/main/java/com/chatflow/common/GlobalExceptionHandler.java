@@ -1,6 +1,7 @@
 package com.chatflow.common;
 
 import com.chatflow.auth.InvalidCredentialsException;
+import com.chatflow.dm.DmRecipientNotFoundException;
 import com.chatflow.auth.UserAlreadyExistsException;
 import com.chatflow.room.AlreadyMemberException;
 import com.chatflow.room.NotRoomMemberException;
@@ -67,6 +68,11 @@ public class GlobalExceptionHandler {
         @ExceptionHandler(NotRoomMemberException.class)
     public ResponseEntity<Map<String, Object>> handleNotRoomMember(NotRoomMemberException ex) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+        @ExceptionHandler(DmRecipientNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleDmRecipientNotFound(DmRecipientNotFoundException ex) {
+        return error(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {
