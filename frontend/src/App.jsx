@@ -6,6 +6,7 @@ import Register from './pages/Register.jsx'
 import RoomsPage from './pages/RoomsPage.jsx'
 import ChatView from './pages/ChatView.jsx'
 import DMsPage from './pages/DMsPage.jsx'
+import SearchUsers from './pages/SearchUsers.jsx'
 
 export default function App() {
   return (
@@ -34,6 +35,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <DMsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <ProtectedRoute>
+              <SearchUsers />
             </ProtectedRoute>
           }
         />
