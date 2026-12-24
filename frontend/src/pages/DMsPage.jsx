@@ -83,7 +83,7 @@ export default function DMsPage() {
   }, [token, user?.username])
 
   function handleIncomingDm(dm) {
-    const isFromMe = dm.senderUsername === user.username
+    const isFromMe = dm.senderUsername === user?.username
     const otherUsername = isFromMe ? dm.recipientUsername : dm.senderUsername
     const otherDisplayName = isFromMe ? dm.recipientDisplayName : dm.senderDisplayName
     const otherId = isFromMe ? dm.recipientId : dm.senderId
@@ -156,7 +156,7 @@ export default function DMsPage() {
     e.preventDefault()
     const target = newRecipient.trim()
     if (!target) return
-    if (target === user.username) {
+    if (target === user?.username) {
       setError("You can't send a DM to yourself")
       return
     }
@@ -216,7 +216,7 @@ export default function DMsPage() {
                   <p className="muted">No messages yet. Say hi!</p>
                 )}
                 {messages.map((msg) => {
-                  const mine = msg.senderUsername === user.username
+                  const mine = msg.senderUsername === user?.username
                   return (
                     <div key={msg.id} className={`message ${mine ? 'mine' : 'theirs'}`}>
                       <div className="message-meta">
