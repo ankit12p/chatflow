@@ -130,3 +130,163 @@ body {
 .navbar-user button:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+
+/* ---------- Rooms page ---------- */
+
+.rooms-main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.rooms-main h1 {
+  margin: 0 0 1.5rem;
+  font-size: 1.6rem;
+}
+
+.rooms-section {
+  margin-bottom: 2.5rem;
+}
+
+.rooms-section h2 {
+  font-size: 1.1rem;
+  margin: 0 0 1rem;
+  color: #334155;
+  font-weight: 600;
+}
+
+.create-room-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: white;
+  padding: 1.5rem;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  max-width: 500px;
+}
+
+.create-room-form input[type="text"] {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.create-room-form input[type="text"]:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: #334155;
+  cursor: pointer;
+}
+
+.create-room-form button[type="submit"] {
+  align-self: flex-start;
+  padding: 0.5rem 1.25rem;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.create-room-form button[type="submit"]:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.room-card {
+  background: white;
+  padding: 1rem;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 120px;
+}
+
+.room-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.room-card-header strong {
+  font-size: 1rem;
+}
+
+.badge {
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 3px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.room-desc {
+  margin: 0;
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+.room-meta {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.room-actions {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.room-actions button {
+  padding: 0.35rem 0.85rem;
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.room-actions button:hover {
+  background: #e2e8f0;
+}
+
+.muted {
+  color: #64748b;
+  font-size: 0.9rem;
+  margin: 0.5rem 0 1rem;
+}
+
+/* global error class for non-auth pages */
+.rooms-main .error,
+.error:not(.auth-page .error) {
+  color: #b91c1c;
+  background: #fee2e2;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  margin: 0.5rem 0;
+}
