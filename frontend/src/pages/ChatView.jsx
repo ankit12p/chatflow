@@ -11,18 +11,18 @@ function wsUrl() {
   const apiUrl = import.meta.env.VITE_API_URL
   if (apiUrl) {
     const ws = apiUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')
-    return ${ws}/ws
+    return `{ws}/ws`
   }
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return ${proto}///ws
+  return `{proto}//{window.location.host}/ws`
 }
 
 function formatTyping(typingUsers) {
   const names = Object.values(typingUsers)
   if (names.length === 0) return ''
-  if (names.length === 1) return ${names[0]} is typing...
-  if (names.length === 2) return ${names[0]} and  are typing...
-  return ${names[0]} and  others are typing...
+  if (names.length === 1) return `{names[0]} is typing...`
+  if (names.length === 2) return `{names[0]} and {names[1]} are typing...`
+  return `{names[0]} and {names.length - 1} others are typing...`
 }
 
 export default function ChatView() {
@@ -88,13 +88,13 @@ export default function ChatView() {
 
     const client = new Client({
       brokerURL: wsUrl(),
-      connectHeaders: { Authorization: Bearer  },
+      connectHeaders: { Authorization: `Bearer {token}` },
       reconnectDelay: 3000,
       heartbeatIncoming: 10000,
       heartbeatOutgoing: 10000,
       onConnect: () => {
         setConnected(true)
-        client.subscribe(/topic/room., (frame) => {
+        client.subscribe(`/topic/room.{roomId}`, (frame) => {
           try {
             const msg = JSON.parse(frame.body)
             setMessages((prev) => {
@@ -113,7 +113,7 @@ export default function ChatView() {
             console.error('Failed to parse STOMP message', e, frame.body)
           }
         })
-        client.subscribe(/topic/room..typing, (frame) => {
+        client.subscribe(`/topic/room.{roomId}.typing`, (frame) => {
           try {
             const msg = JSON.parse(frame.body)
             if (msg.username === user?.username) return
@@ -175,7 +175,7 @@ export default function ChatView() {
     const client = stompRef.current
     if (!client || !client.connected) return
     client.publish({
-      destination: /app/rooms//typing,
+      destination: `/app/rooms/{roomId}/typing`,
       body: JSON.stringify({ typing: isTyping }),
       headers: { 'content-type': 'application/json' },
     })
@@ -205,7 +205,7 @@ export default function ChatView() {
     setSending(true)
     try {
       client.publish({
-        destination: /app/rooms//send,
+        destination: `/app/rooms/{roomId}/send`,
         body: JSON.stringify({ content: text }),
         headers: { 'content-type': 'application/json' },
       })
@@ -221,7 +221,7 @@ export default function ChatView() {
   const headerMeta = useMemo(() => {
     const parts = []
     parts.push(connected ? 'Connected' : 'Disconnected')
-    if (onlineCount > 0) parts.push(${onlineCount} online)
+    if (onlineCount > 0) parts.push(`{onlineCount} online`)
     return parts.join(' · ')
   }, [connected, onlineCount])
 
@@ -271,9 +271,9 @@ export default function ChatView() {
           const mine = msg.senderUsername === user?.username
           const senderLabel = msg.senderDisplayName || msg.senderUsername
           return (
-            <div key={msg.id} className={message-row }>
+            <div key={msg.id} className={`message-row {mine ? 'mine' : 'theirs'}`}>
               {!mine && <Avatar name={senderLabel} size={30} />}
-              <div className={message }>
+              <div className={`message {mine ? 'mine' : 'theirs'}`}>
                 <div className="message-meta">
                   {!mine && <strong>{senderLabel}</strong>}
                   <span>{relativeTime(msg.sentAt)}</span>
