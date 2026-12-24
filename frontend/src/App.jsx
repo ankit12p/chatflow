@@ -1,14 +1,27 @@
-import { useState } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider } from './context/AuthContext.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
+import Login from './pages/Login.jsx'
+import Register from './pages/Register.jsx'
+import Dashboard from './pages/Dashboard.jsx'
 
 export default function App() {
-  const [count, setCount] = useState(0)
   return (
-    <div style={{ padding: '2rem', fontFamily: 'system-ui' }}>
-      <h1>ChatFlow</h1>
-      <p>Frontend scaffold ready. Next stages: auth, rooms, chat, WebSocket.</p>
-      <button onClick={() => setCount((c) => c + 1)}>
-        Vite sanity check: {count}
-      </button>
-    </div>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Routes>
+    </AuthProvider>
   )
 }
