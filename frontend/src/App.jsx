@@ -4,15 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx'
 import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import RoomsPage from './pages/RoomsPage.jsx'
-
-function ChatPlaceholder() {
-  return (
-    <main className="rooms-main" style={{ textAlign: 'center', paddingTop: '3rem' }}>
-      <h1>Chat</h1>
-      <p className="muted">Chat view is coming in the next stage.</p>
-    </main>
-  )
-}
+import ChatView from './pages/ChatView.jsx'
 
 export default function App() {
   return (
@@ -32,7 +24,7 @@ export default function App() {
           path="/rooms/:roomId"
           element={
             <ProtectedRoute>
-              <ChatPlaceholder />
+              <ChatView />
             </ProtectedRoute>
           }
         />
