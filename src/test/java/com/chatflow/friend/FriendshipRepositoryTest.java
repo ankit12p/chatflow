@@ -8,6 +8,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.Set;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -67,5 +68,21 @@ class FriendshipRepositoryTest {
         Long max = Math.max(a.getId(), b.getId());
         assertThat(friendshipRepository.existsByUserAIdAndUserBId(min, max)).isTrue();
         assertThat(friendshipRepository.existsByUserAIdAndUserBId(max, min)).isFalse();
+    }
+
+    @Test
+    void findEdgesIncidentTo_returnsEdgesForGivenUserIds() {
+        User alice = user("inc-a");
+        User bob = user("inc-b");
+        User carol = user("inc-c");
+        User dave = user("inc-d");
+        savePair(alice, bob);
+        savePair(alice, carol);
+        savePair(bob, dave);
+        savePair(carol, dave);
+
+        List<Friendship> edges = friendshipRepository.findEdgesIncidentTo(Set.of(bob.getId(), carol.getId()));
+
+        assertThat(edges).hasSize(4);
     }
 }

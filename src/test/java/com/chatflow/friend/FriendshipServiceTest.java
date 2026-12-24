@@ -1,6 +1,7 @@
 package com.chatflow.friend;
 
 import com.chatflow.friend.dto.FriendResponse;
+import com.chatflow.friend.dto.FriendshipSuggestionResponse;
 import com.chatflow.user.User;
 import com.chatflow.user.UserNotFoundException;
 import com.chatflow.user.UserRepository;
@@ -17,6 +18,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -116,5 +118,56 @@ class FriendshipServiceTest {
         when(friendshipRepository.existsByUserAIdAndUserBId(1L, 2L)).thenReturn(true);
         assertThat(service.areFriends(1L, 2L)).isTrue();
         assertThat(service.areFriends(2L, 1L)).isTrue();  // order irrelevant
+    }
+
+    @Test
+    void getSuggestions_returnsFriendsOfFriendsByMutuals() {
+        User carol = new User(); carol.setId(3L); carol.setUsername("carol"); carol.setDisplayName("Carol");
+        carol.setPassword("$2a$h"); carol.setEmail("carol@x.com");
+        User dave = new User(); dave.setId(4L); dave.setUsername("dave"); dave.setDisplayName("Dave");
+        dave.setPassword("$2a$h"); dave.setEmail("dave@x.com");
+
+        Friendship ab = new Friendship(); ab.setUserA(alice); ab.setUserB(bob);
+        Friendship ac = new Friendship(); ac.setUserA(alice); ac.setUserB(carol);
+        Friendship bd = new Friendship(); bd.setUserA(bob); bd.setUserB(dave);
+        Friendship cd = new Friendship(); cd.setUserA(carol); cd.setUserB(dave);
+
+        when(friendshipRepository.findFriendIdsForUser(1L)).thenReturn(java.util.Set.of(2L, 3L));
+        when(friendshipRepository.findEdgesIncidentTo(java.util.Set.of(2L, 3L)))
+            .thenReturn(List.of(ab, ac, bd, cd));
+        when(userRepository.findAllById(List.of(4L))).thenReturn(List.of(dave));
+
+        List<FriendshipSuggestionResponse> suggestions = service.getSuggestions(alice, 6);
+
+        assertThat(suggestions).hasSize(1);
+        assertThat(suggestions.get(0).userId()).isEqualTo(4L);
+        assertThat(suggestions.get(0).mutualFriends()).isEqualTo(2);
+        assertThat(suggestions.get(0).reason()).isEqualTo("2 mutual friends");
+    }
+
+    @Test
+    void getSuggestions_coldStart_fallsBackToRecentUsers() {
+        User dave = new User(); dave.setId(4L); dave.setUsername("dave"); dave.setDisplayName("Dave");
+        dave.setPassword("$2a$h"); dave.setEmail("dave@x.com");
+
+        when(friendshipRepository.findFriendIdsForUser(1L)).thenReturn(java.util.Set.of());
+        when(userRepository.findRecentUsersExcludingSelf(eq(1L), any())).thenReturn(List.of(dave));
+
+        List<FriendshipSuggestionResponse> suggestions = service.getSuggestions(alice, 6);
+
+        assertThat(suggestions).hasSize(1);
+        assertThat(suggestions.get(0).username()).isEqualTo("dave");
+        assertThat(suggestions.get(0).mutualFriends()).isEqualTo(0);
+        assertThat(suggestions.get(0).reason()).isEqualTo("New to ChatFlow");
+    }
+
+    @Test
+    void getSuggestions_emptyGraph_returnsEmpty() {
+        when(friendshipRepository.findFriendIdsForUser(1L)).thenReturn(java.util.Set.of(2L));
+        when(friendshipRepository.findEdgesIncidentTo(java.util.Set.of(2L))).thenReturn(List.of());
+
+        List<FriendshipSuggestionResponse> suggestions = service.getSuggestions(alice, 6);
+
+        assertThat(suggestions).isEmpty();
     }
 }

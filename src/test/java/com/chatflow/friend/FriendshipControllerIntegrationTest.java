@@ -125,4 +125,39 @@ class FriendshipControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(0));
     }
+
+    @Test
+    void suggestions_returnsMutualFriendCandidates() throws Exception {
+        User alice = createUser("sug-alice");
+        User bob = createUser("sug-bob");
+        User carol = createUser("sug-carol");
+        User dave = createUser("sug-dave");
+
+        mockMvc.perform(post("/api/friends/" + bob.getId()).header("Authorization", bearer(alice))).andExpect(status().isOk());
+        mockMvc.perform(post("/api/friends/" + carol.getId()).header("Authorization", bearer(alice))).andExpect(status().isOk());
+        mockMvc.perform(post("/api/friends/" + dave.getId()).header("Authorization", bearer(bob))).andExpect(status().isOk());
+        mockMvc.perform(post("/api/friends/" + dave.getId()).header("Authorization", bearer(carol))).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/friends/suggestions").header("Authorization", bearer(alice)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].username").value("sug-dave"))
+            .andExpect(jsonPath("$[0].mutualFriends").value(2))
+            .andExpect(jsonPath("$[0].reason").value("2 mutual friends"));
+    }
+
+    @Test
+    void suggestions_coldStart_returnsRecentUsers() throws Exception {
+        User alice = createUser("sug-cold-alice");
+        User bob = createUser("sug-cold-bob");
+
+        mockMvc.perform(get("/api/friends/suggestions").header("Authorization", bearer(alice)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.username=='sug-cold-bob')]").isNotEmpty());
+    }
+
+    @Test
+    void suggestions_withoutAuth_returns401() throws Exception {
+        mockMvc.perform(get("/api/friends/suggestions")).andExpect(status().isUnauthorized());
+    }
 }
