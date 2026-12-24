@@ -11,3 +11,7 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+jwt:
+  secret: test-secret-change-me-please-change-me-32bytes
+  expiration-ms: 3600000
