@@ -3,6 +3,7 @@ package com.chatflow.common;
 import com.chatflow.auth.InvalidCredentialsException;
 import com.chatflow.auth.UserAlreadyExistsException;
 import com.chatflow.room.AlreadyMemberException;
+import com.chatflow.room.NotRoomMemberException;
 import com.chatflow.room.PrivateRoomJoinException;
 import com.chatflow.room.RoomNameTakenException;
 import com.chatflow.room.RoomNotFoundException;
@@ -60,6 +61,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(PrivateRoomJoinException.class)
     public ResponseEntity<Map<String, Object>> handlePrivateRoomJoin(PrivateRoomJoinException ex) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+        @ExceptionHandler(NotRoomMemberException.class)
+    public ResponseEntity<Map<String, Object>> handleNotRoomMember(NotRoomMemberException ex) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
