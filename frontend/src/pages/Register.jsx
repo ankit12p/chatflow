@@ -24,7 +24,7 @@ export default function Register() {
       // Auto-login after successful register
       const data = await loginApi({ usernameOrEmail: username, password })
       setAuth({ token: data.token, user: data.user })
-      navigate('/dashboard')
+      navigate('/rooms')
     } catch (err) {
       setError(err.message || 'Registration failed')
     } finally {

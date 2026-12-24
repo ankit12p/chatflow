@@ -18,7 +18,7 @@ export default function Login() {
     try {
       const data = await loginApi({ usernameOrEmail, password })
       setAuth({ token: data.token, user: data.user })
-      navigate('/dashboard')
+      navigate('/rooms')
     } catch (err) {
       setError(err.message || 'Login failed')
     } finally {
