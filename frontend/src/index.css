@@ -442,3 +442,147 @@ body {
   min-height: 1.5rem;
   border-top: 1px solid #f1f5f9;
 }
+
+/* ---------- NavBar links ---------- */
+
+.navbar-brand {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.nav-link {
+  color: rgba(255, 255, 255, 0.8);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.nav-link:hover {
+  color: white;
+}
+
+/* ---------- Direct Messages ---------- */
+
+.dm-page {
+  display: flex;
+  height: calc(100vh - 48px);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.dm-sidebar {
+  width: 300px;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.dm-sidebar h2 {
+  font-size: 1.05rem;
+  margin: 0 0 1rem;
+}
+
+.dm-start-form {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.dm-start-form input {
+  flex: 1;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  min-width: 0;
+}
+
+.dm-start-form button {
+  padding: 0.4rem 0.75rem;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.dm-conversations {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.dm-conv-item {
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+  background: transparent;
+}
+
+.dm-conv-item:hover {
+  background: #f1f5f9;
+}
+
+.dm-conv-item.active {
+  background: #dbeafe;
+}
+
+.dm-conv-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.dm-conv-preview {
+  color: #64748b;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 0.15rem;
+}
+
+.dm-chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.dm-chat > .muted {
+  margin: auto;
+}
+
+.dm-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.dm-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.dm-status {
+  font-size: 1rem;
+}
+
+.dm-chat .chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
