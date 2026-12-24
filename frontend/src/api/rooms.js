@@ -20,16 +20,16 @@ export function getRoom(roomId) {
   return apiFetch(`/api/rooms/${roomId}`)
 }
 
-export function listMembers(roomId) {
-  return apiFetch(`/api/rooms/${roomId}/members`)
-}
-
-export function getOnlineUsers(roomId) {
-  return apiFetch(`/api/rooms/${roomId}/online`)
-}
-
 export function deleteRoom(roomId) {
   return apiFetch(`/api/rooms/${roomId}`, { method: 'DELETE' })
+}
+
+export function leaveRoom(roomId) {
+  return apiFetch(`/api/rooms/${roomId}/members/me`, { method: 'DELETE' })
+}
+
+export function listMembers(roomId) {
+  return apiFetch(`/api/rooms/${roomId}/members`)
 }
 
 export function addMember(roomId, userId) {
@@ -40,6 +40,6 @@ export function removeMember(roomId, userId) {
   return apiFetch(`/api/rooms/${roomId}/members/${userId}`, { method: 'DELETE' })
 }
 
-export function leaveRoom(roomId) {
-  return apiFetch(`/api/rooms/${roomId}/members/me`, { method: 'DELETE' })
+export function getOnlineUsers(roomId) {
+  return apiFetch(`/api/rooms/${roomId}/online`)
 }

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
 import { useAuth } from '../context/AuthContext.jsx'
-import MembersModal from '../components/MembersModal.jsx'
-import { relativeTime } from '../utils/time.js'
 import { getRoom, getOnlineUsers } from '../api/rooms.js'
 import { getHistory } from '../api/messages.js'
+import { relativeTime } from '../utils/time.js'
+import Avatar from '../components/Avatar.jsx'
+import MembersModal from '../components/MembersModal.jsx'
 
 function wsUrl() {
   const apiUrl = import.meta.env.VITE_API_URL
@@ -20,9 +21,9 @@ function wsUrl() {
 function formatTyping(typingUsers) {
   const names = Object.values(typingUsers)
   if (names.length === 0) return ''
-  if (names.length === 1) return `${names[0]} is typing…`
-  if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`
-  return `${names[0]} and ${names.length - 1} others are typing…`
+  if (names.length === 1) return `${names[0]} is typing...`
+  if (names.length === 2) return `${names[0]} and ${names[1]} are typing...`
+  return `${names[0]} and ${names.length - 1} others are typing...`
 }
 
 export default function ChatView() {
@@ -37,8 +38,8 @@ export default function ChatView() {
   const [error, setError] = useState(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
-  const [membersOpen, setMembersOpen] = useState(false)
-  const [typingUsers, setTypingUsers] = useState({})  // { username: displayName }
+  const [typingUsers, setTypingUsers] = useState({})
+  const [showMembers, setShowMembers] = useState(false)
 
   const stompRef = useRef(null)
   const endRef = useRef(null)
@@ -46,7 +47,19 @@ export default function ChatView() {
   const lastTypingSentRef = useRef(0)
   const stopTypingTimerRef = useRef(null)
 
-  // Reset typing state on room change
+  async function refreshRoomMeta() {
+    try {
+      const [roomData, onlineData] = await Promise.all([
+        getRoom(roomId),
+        getOnlineUsers(roomId).catch(() => ({ count: 0 })),
+      ])
+      setRoom(roomData)
+      setOnlineCount(onlineData?.count ?? 0)
+    } catch {
+      // ignore transient refresh error
+    }
+  }
+
   useEffect(() => {
     Object.values(typingTimeoutsRef.current).forEach(clearTimeout)
     typingTimeoutsRef.current = {}
@@ -55,7 +68,6 @@ export default function ChatView() {
     lastTypingSentRef.current = 0
   }, [roomId])
 
-  // Load room + history + online count on mount
   useEffect(() => {
     let cancelled = false
     setLoading(true)
@@ -71,7 +83,7 @@ export default function ChatView() {
       .then(([roomData, history, onlineData]) => {
         if (cancelled) return
         setRoom(roomData)
-        setMessages([...history.content].reverse())
+        setMessages(Array.isArray(history?.content) ? [...history.content].reverse() : [])
         setOnlineCount(onlineData?.count ?? 0)
         setLoading(false)
       })
@@ -86,7 +98,6 @@ export default function ChatView() {
     }
   }, [roomId])
 
-  // STOMP connection lifecycle
   useEffect(() => {
     if (!token) return
 
@@ -98,7 +109,7 @@ export default function ChatView() {
       heartbeatOutgoing: 10000,
       onConnect: () => {
         setConnected(true)
-        // Messages
+        refreshRoomMeta()
         client.subscribe(`/topic/room.${roomId}`, (frame) => {
           try {
             const msg = JSON.parse(frame.body)
@@ -106,7 +117,6 @@ export default function ChatView() {
               if (prev.some((m) => m.id === msg.id)) return prev
               return [...prev, msg]
             })
-            // Sending a message stops typing — clear indicator for that sender
             setTypingUsers((prev) => {
               if (prev[msg.senderUsername]) {
                 const next = { ...prev }
@@ -119,11 +129,10 @@ export default function ChatView() {
             console.error('Failed to parse STOMP message', e, frame.body)
           }
         })
-        // Typing indicators
         client.subscribe(`/topic/room.${roomId}.typing`, (frame) => {
           try {
             const msg = JSON.parse(frame.body)
-            if (msg.username === user?.username) return  // ignore self
+            if (msg.username === user?.username) return
             if (msg.typing) {
               setTypingUsers((prev) => ({
                 ...prev,
@@ -174,12 +183,10 @@ export default function ChatView() {
     }
   }, [roomId, token, user?.username])
 
-  // Auto-scroll on new message
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages])
 
-  // Throttled typing indicator publish
   function publishTyping(isTyping) {
     const client = stompRef.current
     if (!client || !client.connected) return
@@ -193,7 +200,7 @@ export default function ChatView() {
   function onDraftChange(e) {
     const value = e.target.value
     setDraft(value)
-    if (!value.trim()) return  // no typing event for empty
+    if (!value.trim()) return
 
     const now = Date.now()
     if (now - lastTypingSentRef.current > 1000) {
@@ -219,7 +226,6 @@ export default function ChatView() {
         headers: { 'content-type': 'application/json' },
       })
       setDraft('')
-      // Stop typing indicator immediately
       clearTimeout(stopTypingTimerRef.current)
       publishTyping(false)
       lastTypingSentRef.current = 0
@@ -230,10 +236,11 @@ export default function ChatView() {
 
   const headerMeta = useMemo(() => {
     const parts = []
-    parts.push(connected ? '🟢 Connected' : '🔴 Disconnected')
+    parts.push(connected ? 'Connected' : 'Disconnected')
     if (onlineCount > 0) parts.push(`${onlineCount} online`)
+    if (room?.memberCount != null) parts.push(`${room.memberCount} members`)
     return parts.join(' · ')
-  }, [connected, onlineCount])
+  }, [connected, onlineCount, room?.memberCount])
 
   const typingText = formatTyping(typingUsers)
 
@@ -251,7 +258,7 @@ export default function ChatView() {
         <div className="error">{error}</div>
         <p>
           <Link to="/rooms" className="back-link">
-            ← Back to rooms
+            Back to rooms
           </Link>
         </p>
       </main>
@@ -262,13 +269,16 @@ export default function ChatView() {
     <main className="chat-main">
       <header className="chat-header">
         <Link to="/rooms" className="back-link">
-          ← Rooms
+          Rooms
         </Link>
+        <Avatar name={room?.name || 'Room'} size={36} />
         <div className="chat-title">
           <h1>{room?.name}</h1>
           <span className="chat-status">{headerMeta}</span>
         </div>
-              <button className="btn-secondary" onClick={() => setMembersOpen(true)}>Members</button>
+        <button type="button" className="btn-secondary" onClick={() => setShowMembers(true)}>
+          Members
+        </button>
       </header>
 
       {error && <div className="error">{error}</div>}
@@ -279,15 +289,17 @@ export default function ChatView() {
         )}
         {messages.map((msg) => {
           const mine = msg.senderUsername === user?.username
+          const senderLabel = msg.senderDisplayName || msg.senderUsername
           return (
-            <div key={msg.id} className={`message ${mine ? 'mine' : 'theirs'}`}>
-              <div className="message-meta">
-                {!mine && (
-                  <strong>{msg.senderDisplayName || msg.senderUsername}</strong>
-                )}
-                <span>{relativeTime(msg.sentAt)}</span>
+            <div key={msg.id} className={`message-row ${mine ? 'mine' : 'theirs'}`}>
+              {!mine && <Avatar name={senderLabel} size={30} />}
+              <div className={`message ${mine ? 'mine' : 'theirs'}`}>
+                <div className="message-meta">
+                  {!mine && <strong>{senderLabel}</strong>}
+                  <span>{relativeTime(msg.sentAt)}</span>
+                </div>
+                <div className="message-bubble">{msg.content}</div>
               </div>
-              <div className="message-bubble">{msg.content}</div>
             </div>
           )
         })}
@@ -310,12 +322,13 @@ export default function ChatView() {
           Send
         </button>
       </form>
-    
-      {membersOpen && room && (
+
+      {showMembers && room && (
         <MembersModal
-          roomId={room.id}
-          isOwner={room.createdById === user?.id}
-          onClose={() => setMembersOpen(false)}
+          room={room}
+          currentUser={user}
+          onClose={() => setShowMembers(false)}
+          onMembersChanged={refreshRoomMeta}
         />
       )}
     </main>

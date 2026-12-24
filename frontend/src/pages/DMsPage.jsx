@@ -4,6 +4,8 @@ import { Client } from '@stomp/stompjs'
 import { useAuth } from '../context/AuthContext.jsx'
 import { listConversations, getHistory } from '../api/dm.js'
 import { relativeTime } from '../utils/time.js'
+import Avatar from '../components/Avatar.jsx'
+import ToastBanner from '../components/ToastBanner.jsx'
 
 function wsUrl() {
   const apiUrl = import.meta.env.VITE_API_URL
@@ -18,11 +20,12 @@ function wsUrl() {
 export default function DMsPage() {
   const { token, user } = useAuth()
   const [searchParams] = useSearchParams()
-  const initialWith = searchParams.get('with')
 
   const [conversations, setConversations] = useState([])
   const [selectedUser, setSelectedUser] = useState(null)
   const [messages, setMessages] = useState([])
+  const [unreadByUser, setUnreadByUser] = useState({})
+  const [toasts, setToasts] = useState([])
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [error, setError] = useState(null)
   const [connected, setConnected] = useState(false)
@@ -35,16 +38,41 @@ export default function DMsPage() {
 
   useEffect(() => {
     selectedUserRef.current = selectedUser
+    if (selectedUser) {
+      setUnreadByUser((prev) => {
+        if (!prev[selectedUser]) return prev
+        const next = { ...prev }
+        delete next[selectedUser]
+        return next
+      })
+    }
   }, [selectedUser])
 
-  // Load conversation list on mount
+  useEffect(() => {
+    const withParam = searchParams.get('with')?.trim()
+    if (withParam && withParam !== user?.username) {
+      setSelectedUser(withParam)
+    }
+  }, [searchParams, user?.username])
+
   useEffect(() => {
     listConversations()
-      .then(setConversations)
+      .then((list) => setConversations(Array.isArray(list) ? list : []))
       .catch((err) => setError(err.message || 'Failed to load conversations'))
   }, [])
 
-  // STOMP connection + /user/queue/dm subscription
+  function pushToast(title, text) {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    setToasts((prev) => [...prev.slice(-2), { id, title, text }])
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id))
+    }, 4000)
+  }
+
+  function dismissToast(id) {
+    setToasts((prev) => prev.filter((item) => item.id !== id))
+  }
+
   useEffect(() => {
     if (!token) return
 
@@ -92,12 +120,19 @@ export default function DMsPage() {
     const otherDisplayName = isFromMe ? dm.recipientDisplayName : dm.senderDisplayName
     const otherId = isFromMe ? dm.recipientId : dm.senderId
 
-    // Append to the currently-open conversation
     if (otherUsername === selectedUserRef.current) {
       setMessages((prev) => (prev.some((m) => m.id === dm.id) ? prev : [...prev, dm]))
+    } else if (!isFromMe) {
+      setUnreadByUser((prev) => ({
+        ...prev,
+        [otherUsername]: (prev[otherUsername] || 0) + 1,
+      }))
+      pushToast(
+        `New DM from ${otherDisplayName || otherUsername}`,
+        dm.content
+      )
     }
 
-    // Always update conversations list (move to top with new preview)
     setConversations((prev) => {
       const preview =
         dm.content.length > 80 ? dm.content.slice(0, 77) + '...' : dm.content
@@ -113,7 +148,6 @@ export default function DMsPage() {
     })
   }
 
-  // Load history when selected conversation changes
   useEffect(() => {
     if (!selectedUser) {
       setMessages([])
@@ -125,7 +159,7 @@ export default function DMsPage() {
     getHistory(selectedUser, { page: 0, size: 100 })
       .then((page) => {
         if (cancelled) return
-        setMessages([...page.content].reverse())
+        setMessages(Array.isArray(page?.content) ? [...page.content].reverse() : [])
         setLoadingHistory(false)
       })
       .catch((err) => {
@@ -171,6 +205,8 @@ export default function DMsPage() {
 
   return (
     <main className="dm-page">
+      <ToastBanner toasts={toasts} onDismiss={dismissToast} />
+
       <aside className="dm-sidebar">
         <h2>Direct Messages</h2>
         <form onSubmit={onStartDm} className="dm-start-form">
@@ -186,19 +222,29 @@ export default function DMsPage() {
           <p className="muted">No conversations yet. Start one above.</p>
         )}
         <ul className="dm-conversations">
-          {conversations.map((c) => (
-            <li
-              key={c.username}
-              className={`dm-conv-item ${selectedUser === c.username ? 'active' : ''}`}
-              onClick={() => setSelectedUser(c.username)}
-            >
-              <div className="dm-conv-name">{c.displayName || c.username}</div>
-              <div className="dm-conv-preview">
-                {c.iSentLastMessage ? 'You: ' : ''}
-                {c.lastMessagePreview}
-              </div>
-            </li>
-          ))}
+          {conversations.map((c) => {
+            const unread = unreadByUser[c.username] || 0
+            return (
+              <li
+                key={c.username}
+                className={`dm-conv-item ${selectedUser === c.username ? 'active' : ''}`}
+                onClick={() => setSelectedUser(c.username)}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', justifyContent: 'space-between' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+                  <Avatar name={c.displayName || c.username} size={34} />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="dm-conv-name">{c.displayName || c.username}</div>
+                    <div className="dm-conv-preview">
+                      {c.iSentLastMessage ? 'You: ' : ''}
+                      {c.lastMessagePreview}
+                    </div>
+                  </div>
+                </div>
+                {unread > 0 && <span className="unread-pill">{unread}</span>}
+              </li>
+            )
+          })}
         </ul>
       </aside>
 
@@ -209,8 +255,11 @@ export default function DMsPage() {
         {selectedUser && (
           <>
             <header className="dm-header">
-              <h3>{selectedUser}</h3>
-              <span className="dm-status">{connected ? '🟢' : '🔴'}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <Avatar name={selectedUser} size={34} />
+                <h3>{selectedUser}</h3>
+              </div>
+              <span className="dm-status">{connected ? 'Online' : 'Offline'}</span>
             </header>
             {error && <div className="error">{error}</div>}
             {loadingHistory && <p className="muted">Loading history...</p>}
@@ -221,15 +270,17 @@ export default function DMsPage() {
                 )}
                 {messages.map((msg) => {
                   const mine = msg.senderUsername === user?.username
+                  const senderLabel = msg.senderDisplayName || msg.senderUsername
                   return (
-                    <div key={msg.id} className={`message ${mine ? 'mine' : 'theirs'}`}>
-                      <div className="message-meta">
-                        {!mine && (
-                          <strong>{msg.senderDisplayName || msg.senderUsername}</strong>
-                        )}
-                        <span>{relativeTime(msg.sentAt)}</span>
+                    <div key={msg.id} className={`message-row ${mine ? 'mine' : 'theirs'}`}>
+                      {!mine && <Avatar name={senderLabel} size={30} />}
+                      <div className={`message ${mine ? 'mine' : 'theirs'}`}>
+                        <div className="message-meta">
+                          {!mine && <strong>{senderLabel}</strong>}
+                          <span>{relativeTime(msg.sentAt)}</span>
+                        </div>
+                        <div className="message-bubble">{msg.content}</div>
                       </div>
-                      <div className="message-bubble">{msg.content}</div>
                     </div>
                   )
                 })}
