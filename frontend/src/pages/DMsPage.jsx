@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
 import { useAuth } from '../context/AuthContext.jsx'
 import { listConversations, getHistory } from '../api/dm.js'
+import { relativeTime } from '../utils/time.js'
 
 function wsUrl() {
   const apiUrl = import.meta.env.VITE_API_URL
@@ -226,7 +227,7 @@ export default function DMsPage() {
                         {!mine && (
                           <strong>{msg.senderDisplayName || msg.senderUsername}</strong>
                         )}
-                        <span>{new Date(msg.sentAt).toLocaleTimeString()}</span>
+                        <span>{relativeTime(msg.sentAt)}</span>
                       </div>
                       <div className="message-bubble">{msg.content}</div>
                     </div>

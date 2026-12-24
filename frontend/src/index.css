@@ -934,3 +934,197 @@ body {
 .room-actions .btn-danger-outline {
   margin-left: 0.5rem;
 }
+
+/* ---------- Responsive breakpoints (tablet & below) ---------- */
+
+@media (max-width: 768px) {
+  .navbar {
+    padding: 0.6rem 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .navbar-brand {
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .navbar-brand a:not(.navbar-brand > a:first-child) {
+    font-size: 0.85rem;
+  }
+
+  .nav-link {
+    font-size: 0.85rem;
+  }
+
+  .navbar-user span {
+    display: none; /* hide username on narrow */
+  }
+
+  .auth-page {
+    margin: 1.5rem auto;
+    padding: 1.5rem;
+    max-width: 92%;
+  }
+
+  .rooms-main,
+  .search-users-main,
+  .friends-main {
+    padding: 1.25rem 1rem;
+  }
+
+  .room-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .create-room-form {
+    max-width: 100%;
+  }
+
+  .chat-main {
+    height: calc(100vh - 64px);
+    padding: 0 0.5rem;
+  }
+
+  .chat-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .chat-title h1 {
+    font-size: 1.05rem;
+  }
+
+  .message {
+    max-width: 85%;
+  }
+
+  .chat-form {
+    padding: 0.75rem 0;
+  }
+
+  .chat-form input {
+    font-size: 0.95rem;
+  }
+
+  .dm-page {
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100vh - 64px);
+  }
+
+  .dm-sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+    max-height: 40vh;
+  }
+
+  .dm-chat {
+    padding: 0.75rem;
+    min-height: 50vh;
+  }
+
+  .modal-panel {
+    padding: 1.25rem 1rem;
+    max-width: 95%;
+    max-height: 90vh;
+  }
+
+  .friends-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .friend-item {
+    flex-wrap: wrap;
+  }
+
+  .friend-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .user-search-item {
+    flex-wrap: wrap;
+  }
+
+  .user-search-actions {
+    width: 100%;
+    text-align: right;
+    margin-top: 0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar-brand > a:first-child {
+    font-size: 1rem;
+  }
+
+  .nav-link {
+    font-size: 0.8rem;
+    padding: 0.15rem 0;
+  }
+
+  .auth-page h1 {
+    font-size: 1.3rem;
+  }
+
+  .auth-page h2 {
+    font-size: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .rooms-section h2,
+  .friends-section h2,
+  .suggestions-section h2 {
+    font-size: 1rem;
+  }
+
+  .rooms-main h1,
+  .search-users-main h1,
+  .friends-header h1 {
+    font-size: 1.35rem;
+  }
+
+  .message-bubble {
+    font-size: 0.9rem;
+    padding: 0.45rem 0.7rem;
+  }
+
+  .dm-header h3 {
+    font-size: 1rem;
+  }
+
+  .chat-form button {
+    padding: 0.5rem 0.9rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* ---------- Consistent empty / loading states ---------- */
+
+.loading-state,
+.empty-state {
+  color: #64748b;
+  font-size: 0.9rem;
+  padding: 1rem 0;
+  text-align: center;
+}
+
+.empty-state {
+  padding: 2rem 1rem;
+}
+
+/* ---------- Chat bubble polish ---------- */
+
+.message + .message.mine,
+.message + .message.theirs {
+  margin-top: -0.35rem; /* tighter spacing between consecutive same-side messages */
+}
+
+.message.mine + .message.theirs,
+.message.theirs + .message.mine {
+  margin-top: 0.6rem; /* extra spacing when sender flips */
+}

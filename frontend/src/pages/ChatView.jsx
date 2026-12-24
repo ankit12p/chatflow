@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
 import { useAuth } from '../context/AuthContext.jsx'
 import MembersModal from '../components/MembersModal.jsx'
+import { relativeTime } from '../utils/time.js'
 import { getRoom, getOnlineUsers } from '../api/rooms.js'
 import { getHistory } from '../api/messages.js'
 
@@ -284,7 +285,7 @@ export default function ChatView() {
                 {!mine && (
                   <strong>{msg.senderDisplayName || msg.senderUsername}</strong>
                 )}
-                <span>{new Date(msg.sentAt).toLocaleTimeString()}</span>
+                <span>{relativeTime(msg.sentAt)}</span>
               </div>
               <div className="message-bubble">{msg.content}</div>
             </div>
