@@ -4,6 +4,8 @@ import com.chatflow.auth.JwtService;
 import com.chatflow.room.dto.CreateRoomRequest;
 import com.chatflow.user.User;
 import com.chatflow.user.UserRepository;
+import com.chatflow.room.ChatRoomRepository;
+import com.chatflow.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,6 +35,7 @@ class RoomControllerIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
+    @Autowired private ChatRoomRepository chatRoomRepository;
 
     private User createUser(String username) {
         User u = new User();
@@ -143,5 +147,114 @@ class RoomControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].name").value("mine-room-test"));
+    }
+
+    private Long createRoomAndGetId(User owner, String name) throws Exception {
+        CreateRoomRequest req = new CreateRoomRequest(name, null, false);
+        MvcResult res = mockMvc.perform(post("/api/rooms")
+                .header("Authorization", bearer(owner))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        return chatRoomRepository.findByName(name).orElseThrow().getId();
+    }
+
+    @Test
+    void deleteRoom_ownerReturns204AndRemoves() throws Exception {
+        User owner = createUser("del-int-owner");
+        Long roomId = createRoomAndGetId(owner, "del-int-room");
+
+        mockMvc.perform(delete("/api/rooms/" + roomId)
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/rooms/" + roomId)
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteRoom_nonOwnerReturns403() throws Exception {
+        User owner = createUser("del-403-owner");
+        User other = createUser("del-403-other");
+        Long roomId = createRoomAndGetId(owner, "del-403-room");
+
+        mockMvc.perform(delete("/api/rooms/" + roomId)
+                .header("Authorization", bearer(other)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void addMember_ownerAddsUser() throws Exception {
+        User owner = createUser("add-int-owner");
+        User target = createUser("add-int-target");
+        Long roomId = createRoomAndGetId(owner, "add-int-room");
+
+        mockMvc.perform(post("/api/rooms/" + roomId + "/members/" + target.getId())
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.userId").value(target.getId()))
+            .andExpect(jsonPath("$.role").value("MEMBER"));
+    }
+
+    @Test
+    void addMember_nonOwnerReturns403() throws Exception {
+        User owner = createUser("add-403-owner");
+        User target = createUser("add-403-target");
+        User other = createUser("add-403-other");
+        Long roomId = createRoomAndGetId(owner, "add-403-room");
+
+        mockMvc.perform(post("/api/rooms/" + roomId + "/members/" + target.getId())
+                .header("Authorization", bearer(other)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void removeMember_ownerRemovesNonOwner() throws Exception {
+        User owner = createUser("rm-int-owner");
+        User target = createUser("rm-int-target");
+        Long roomId = createRoomAndGetId(owner, "rm-int-room");
+        mockMvc.perform(post("/api/rooms/" + roomId + "/members/" + target.getId())
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/rooms/" + roomId + "/members/" + target.getId())
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void removeMember_cannotRemoveOwner() throws Exception {
+        User owner = createUser("rm-own-owner");
+        Long roomId = createRoomAndGetId(owner, "rm-own-room");
+
+        mockMvc.perform(delete("/api/rooms/" + roomId + "/members/" + owner.getId())
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void leaveRoom_nonOwnerLeaves() throws Exception {
+        User owner = createUser("leave-int-owner");
+        User target = createUser("leave-int-target");
+        Long roomId = createRoomAndGetId(owner, "leave-int-room");
+        mockMvc.perform(post("/api/rooms/" + roomId + "/members/" + target.getId())
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/rooms/" + roomId + "/members/me")
+                .header("Authorization", bearer(target)))
+            .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void leaveRoom_ownerCannotLeave() throws Exception {
+        User owner = createUser("leave-own-owner");
+        Long roomId = createRoomAndGetId(owner, "leave-own-room");
+
+        mockMvc.perform(delete("/api/rooms/" + roomId + "/members/me")
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isBadRequest());
     }
 }

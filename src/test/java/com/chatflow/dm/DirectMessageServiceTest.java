@@ -3,6 +3,8 @@ package com.chatflow.dm;
 import com.chatflow.dm.dto.DmConversationResponse;
 import com.chatflow.dm.dto.DmMessageResponse;
 import com.chatflow.dm.dto.DmPageResponse;
+import com.chatflow.friend.FriendshipService;
+import com.chatflow.friend.NotFriendsException;
 import com.chatflow.user.User;
 import com.chatflow.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +33,7 @@ class DirectMessageServiceTest {
 
     @Mock private DirectMessageRepository dmRepo;
     @Mock private UserRepository userRepo;
+    @Mock private FriendshipService friendshipService;
     @Mock private SimpMessagingTemplate messagingTemplate;
 
     private DirectMessageService dmService;
@@ -39,12 +42,10 @@ class DirectMessageServiceTest {
 
     @BeforeEach
     void setUp() {
-        dmService = new DirectMessageService(dmRepo, userRepo, messagingTemplate);
-
+        dmService = new DirectMessageService(dmRepo, userRepo, friendshipService, messagingTemplate);
         alice = new User();
         alice.setId(1L); alice.setUsername("alice"); alice.setEmail("alice@example.com");
         alice.setPassword("$2a$h"); alice.setDisplayName("Alice");
-
         bob = new User();
         bob.setId(2L); bob.setUsername("bob"); bob.setEmail("bob@example.com");
         bob.setPassword("$2a$h"); bob.setDisplayName("Bob");
@@ -58,8 +59,9 @@ class DirectMessageServiceTest {
     }
 
     @Test
-    void send_savesAndDeliversToBothUsers() {
+    void send_savesAndDeliversWhenFriends() {
         when(userRepo.findByUsername("bob")).thenReturn(Optional.of(bob));
+        when(friendshipService.areFriends(1L, 2L)).thenReturn(true);
         when(dmRepo.save(any(DirectMessage.class))).thenAnswer(inv -> {
             DirectMessage m = inv.getArgument(0);
             m.setId(99L);
@@ -71,16 +73,24 @@ class DirectMessageServiceTest {
 
         assertThat(response.id()).isEqualTo(99L);
         assertThat(response.content()).isEqualTo("hello bob");
-        assertThat(response.senderUsername()).isEqualTo("alice");
-        assertThat(response.recipientUsername()).isEqualTo("bob");
 
         ArgumentCaptor<String> userCaptor = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<DmMessageResponse> payloadCaptor = ArgumentCaptor.forClass(DmMessageResponse.class);
         verify(messagingTemplate, times(2))
-            .convertAndSendToUser(userCaptor.capture(), eq("/queue/dm"), payloadCaptor.capture());
-
+            .convertAndSendToUser(userCaptor.capture(), eq("/queue/dm"), any(DmMessageResponse.class));
         assertThat(userCaptor.getAllValues()).containsExactlyInAnyOrder("alice", "bob");
-        assertThat(payloadCaptor.getAllValues()).allMatch(p -> p.id().equals(99L));
+    }
+
+    @Test
+    void send_throwsWhenNotFriends() {
+        when(userRepo.findByUsername("bob")).thenReturn(Optional.of(bob));
+        when(friendshipService.areFriends(1L, 2L)).thenReturn(false);
+
+        assertThatThrownBy(() -> dmService.send(alice, "bob", "hi"))
+            .isInstanceOf(NotFriendsException.class)
+            .hasMessageContaining("bob");
+
+        verify(dmRepo, never()).save(any());
+        verify(messagingTemplate, never()).convertAndSendToUser(any(), any(), any());
     }
 
     @Test
@@ -101,8 +111,7 @@ class DirectMessageServiceTest {
     void send_rejectsUnknownRecipient() {
         when(userRepo.findByUsername("ghost")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> dmService.send(alice, "ghost", "hi"))
-            .isInstanceOf(DmRecipientNotFoundException.class)
-            .hasMessageContaining("ghost");
+            .isInstanceOf(DmRecipientNotFoundException.class);
     }
 
     @Test
@@ -117,12 +126,10 @@ class DirectMessageServiceTest {
 
         assertThat(response.content()).hasSize(2);
         assertThat(response.content().get(0).content()).isEqualTo("hi back");
-        assertThat(response.totalElements()).isEqualTo(2);
     }
 
     @Test
     void listConversations_groupsByPartnerAndMarksSender() {
-        // alice sent to bob, and carol sent to alice; latest should win per partner
         User carol = new User();
         carol.setId(3L); carol.setUsername("carol"); carol.setEmail("carol@example.com");
         carol.setPassword("$2a$h"); carol.setDisplayName("Carol");

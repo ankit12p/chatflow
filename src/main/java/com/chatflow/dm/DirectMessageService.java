@@ -4,6 +4,8 @@ import com.chatflow.dm.dto.DmConversationResponse;
 import com.chatflow.dm.dto.DmMessageResponse;
 import com.chatflow.dm.dto.DmPageResponse;
 import com.chatflow.user.User;
+import com.chatflow.friend.FriendshipService;
+import com.chatflow.friend.NotFriendsException;
 import com.chatflow.user.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,15 +23,18 @@ public class DirectMessageService {
 
     private final DirectMessageRepository dmRepo;
     private final UserRepository userRepo;
+    private final FriendshipService friendshipService;
     private final SimpMessagingTemplate messagingTemplate;
 
     public DirectMessageService(
         DirectMessageRepository dmRepo,
         UserRepository userRepo,
+        FriendshipService friendshipService,
         SimpMessagingTemplate messagingTemplate
     ) {
         this.dmRepo = dmRepo;
         this.userRepo = userRepo;
+        this.friendshipService = friendshipService;
         this.messagingTemplate = messagingTemplate;
     }
 
@@ -44,6 +49,10 @@ public class DirectMessageService {
 
         User recipient = userRepo.findByUsername(recipientUsername)
             .orElseThrow(() -> new DmRecipientNotFoundException(recipientUsername));
+
+        if (!friendshipService.areFriends(sender.getId(), recipient.getId())) {
+            throw new NotFriendsException(recipientUsername);
+        }
 
         DirectMessage dm = new DirectMessage();
         dm.setSender(sender);

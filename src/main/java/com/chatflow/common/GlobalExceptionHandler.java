@@ -2,12 +2,15 @@ package com.chatflow.common;
 
 import com.chatflow.auth.InvalidCredentialsException;
 import com.chatflow.dm.DmRecipientNotFoundException;
+import com.chatflow.friend.NotFriendsException;
+import com.chatflow.user.UserNotFoundException;
 import com.chatflow.auth.UserAlreadyExistsException;
 import com.chatflow.room.AlreadyMemberException;
 import com.chatflow.room.NotRoomMemberException;
 import com.chatflow.room.PrivateRoomJoinException;
 import com.chatflow.room.RoomNameTakenException;
 import com.chatflow.room.RoomNotFoundException;
+import com.chatflow.room.NotRoomOwnerException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -73,6 +76,26 @@ public class GlobalExceptionHandler {
         @ExceptionHandler(DmRecipientNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleDmRecipientNotFound(DmRecipientNotFoundException ex) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+        @ExceptionHandler(NotFriendsException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFriends(NotFriendsException ex) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleUserNotFound(UserNotFoundException ex) {
+        return error(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+        @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+        @ExceptionHandler(NotRoomOwnerException.class)
+    public ResponseEntity<Map<String, Object>> handleNotRoomOwner(NotRoomOwnerException ex) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {

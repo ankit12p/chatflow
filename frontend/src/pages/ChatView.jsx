@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
 import { useAuth } from '../context/AuthContext.jsx'
+import MembersModal from '../components/MembersModal.jsx'
+import { relativeTime } from '../utils/time.js'
 import { getRoom, getOnlineUsers } from '../api/rooms.js'
 import { getHistory } from '../api/messages.js'
 
@@ -35,6 +37,7 @@ export default function ChatView() {
   const [error, setError] = useState(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const [membersOpen, setMembersOpen] = useState(false)
   const [typingUsers, setTypingUsers] = useState({})  // { username: displayName }
 
   const stompRef = useRef(null)
@@ -265,6 +268,7 @@ export default function ChatView() {
           <h1>{room?.name}</h1>
           <span className="chat-status">{headerMeta}</span>
         </div>
+              <button className="btn-secondary" onClick={() => setMembersOpen(true)}>Members</button>
       </header>
 
       {error && <div className="error">{error}</div>}
@@ -281,7 +285,7 @@ export default function ChatView() {
                 {!mine && (
                   <strong>{msg.senderDisplayName || msg.senderUsername}</strong>
                 )}
-                <span>{new Date(msg.sentAt).toLocaleTimeString()}</span>
+                <span>{relativeTime(msg.sentAt)}</span>
               </div>
               <div className="message-bubble">{msg.content}</div>
             </div>
@@ -306,6 +310,14 @@ export default function ChatView() {
           Send
         </button>
       </form>
+    
+      {membersOpen && room && (
+        <MembersModal
+          roomId={room.id}
+          isOwner={room.createdById === user?.id}
+          onClose={() => setMembersOpen(false)}
+        />
+      )}
     </main>
   )
 }

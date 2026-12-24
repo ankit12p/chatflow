@@ -4,7 +4,9 @@ import com.chatflow.auth.JwtService;
 import com.chatflow.dm.dto.DmMessageResponse;
 import com.chatflow.dm.dto.SendDmRequest;
 import com.chatflow.user.User;
+
 import com.chatflow.user.UserRepository;
+import com.chatflow.friend.FriendshipService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,7 @@ import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
@@ -41,6 +44,7 @@ class WebSocketDmTest {
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
+    @Autowired private FriendshipService friendshipService;
 
     private User createUser(String prefix) {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -92,6 +96,7 @@ class WebSocketDmTest {
     void sendDm_deliversToBothSenderAndRecipient() throws Exception {
         User alice = createUser("dm-ws-alice");
         User bob = createUser("dm-ws-bob");
+        friendshipService.addFriend(alice, bob.getId());
 
         String aliceToken = jwtService.generateToken(alice);
         String bobToken = jwtService.generateToken(bob);
