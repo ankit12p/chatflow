@@ -1,4 +1,4 @@
-﻿# ChatFlow
+# ChatFlow
 
 Real-time chat platform with WebSocket messaging, JWT auth, chat rooms, direct messages, and online presence.
 
