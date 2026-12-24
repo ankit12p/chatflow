@@ -7,19 +7,13 @@ export default function SearchUsers() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [busyIds, setBusyIds] = useState(new Set())
   const navigate = useNavigate()
 
   useEffect(() => {
     const trimmed = query.trim()
-    if (!trimmed) {
-      setResults([])
-      setTotal(0)
-      setError(null)
-      return
-    }
     const timer = setTimeout(async () => {
       setLoading(true)
       setError(null)
@@ -33,7 +27,7 @@ export default function SearchUsers() {
       } finally {
         setLoading(false)
       }
-    }, 300)
+    }, trimmed ? 300 : 0)
     return () => clearTimeout(timer)
   }, [query])
 
@@ -54,6 +48,8 @@ export default function SearchUsers() {
     }
   }
 
+  const isSearching = !!query.trim()
+
   return (
     <main className="search-users-main">
       <h1>Find people</h1>
@@ -69,23 +65,18 @@ export default function SearchUsers() {
 
       {error && <div className="error">{error}</div>}
 
-      {!query.trim() && (
+      {loading && results.length === 0 && <p className="muted">Loading...</p>}
+
+      {!loading && results.length === 0 && !error && (
         <p className="muted">
-          Search for people by username or display name, add them as friends,
-          then start a conversation.
+          {isSearching ? `No users match "${query.trim()}".` : 'No other users yet.'}
         </p>
       )}
 
-      {loading && <p className="muted">Searching...</p>}
-
-      {!loading && query.trim() && results.length === 0 && !error && (
-        <p className="muted">No users match &quot;{query.trim()}&quot;.</p>
-      )}
-
-      {!loading && results.length > 0 && (
+      {results.length > 0 && (
         <>
           <p className="muted">
-            {total} result{total === 1 ? '' : 's'}
+            {isSearching ? `${total} result${total === 1 ? '' : 's'}` : `Recent users (${total})`}
           </p>
           <ul className="user-search-list">
             {results.map((u) => (
