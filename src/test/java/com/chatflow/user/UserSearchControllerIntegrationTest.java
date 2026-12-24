@@ -1,6 +1,7 @@
 package com.chatflow.user;
 
 import com.chatflow.auth.JwtService;
+import com.chatflow.friend.FriendshipService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -24,6 +25,7 @@ class UserSearchControllerIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
+    @Autowired private FriendshipService friendshipService;
 
     private User createUser(String username, String displayName) {
         User u = new User();
@@ -129,5 +131,28 @@ class UserSearchControllerIntegrationTest {
             .andExpect(jsonPath("$.size").value(2))
             .andExpect(jsonPath("$.totalElements").value(5))
             .andExpect(jsonPath("$.totalPages").value(3));
+    }
+
+    @Test
+    void search_isFriendFlagFalseForStranger() throws Exception {
+        User me = createUser("fl-me", "Me");
+        createUser("fl-stranger", "Stranger");
+
+        mockMvc.perform(get("/api/users/search?q=fl-stranger")
+                .header("Authorization", bearer(me)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].isFriend").value(false));
+    }
+
+    @Test
+    void search_isFriendFlagTrueForFriend() throws Exception {
+        User me = createUser("ff-me", "Me");
+        User friend = createUser("ff-friend", "Friend");
+        friendshipService.addFriend(me, friend.getId());
+
+        mockMvc.perform(get("/api/users/search?q=ff-friend")
+                .header("Authorization", bearer(me)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].isFriend").value(true));
     }
 }
