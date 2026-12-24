@@ -11,6 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -97,27 +98,6 @@ class UserSearchControllerIntegrationTest {
     }
 
     @Test
-    void search_emptyQuery_returnsEmpty() throws Exception {
-        User me = createUser("empty-search-me", "Me");
-
-        mockMvc.perform(get("/api/users/search?q=")
-                .header("Authorization", bearer(me)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content.length()").value(0))
-            .andExpect(jsonPath("$.totalElements").value(0));
-    }
-
-    @Test
-    void search_noQueryParam_returnsEmpty() throws Exception {
-        User me = createUser("no-param-me", "Me");
-
-        mockMvc.perform(get("/api/users/search")
-                .header("Authorization", bearer(me)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content.length()").value(0));
-    }
-
-    @Test
     void search_pagination_works() throws Exception {
         User me = createUser("page-search-me", "Me");
         for (int i = 0; i < 5; i++) {
@@ -133,6 +113,53 @@ class UserSearchControllerIntegrationTest {
             .andExpect(jsonPath("$.totalPages").value(3));
     }
 
+    // Empty query — new 6.5 behavior: returns recent users (excluding self)
+    @Test
+    void search_emptyQuery_excludesSelf() throws Exception {
+        User me = createUser("empty-search-me", "Me");
+
+        mockMvc.perform(get("/api/users/search?q=")
+                .header("Authorization", bearer(me)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[?(@.username=='empty-search-me')]").isEmpty());
+    }
+
+    @Test
+    void search_noQueryParam_excludesSelf() throws Exception {
+        User me = createUser("no-param-me", "Me");
+
+        mockMvc.perform(get("/api/users/search")
+                .header("Authorization", bearer(me)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[?(@.username=='no-param-me')]").isEmpty());
+    }
+
+    // Empty query returns recent users — assert specific usernames exist (not count)
+    @Test
+    void search_emptyQuery_returnsRecentUsers() throws Exception {
+        User me = createUser("recent-search-me", "Me");
+        createUser("recent-search-other1", "Other 1");
+        createUser("recent-search-other2", "Other 2");
+
+        mockMvc.perform(get("/api/users/search?q=")
+                .header("Authorization", bearer(me)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[*].username").value(hasItem("recent-search-other1")))
+            .andExpect(jsonPath("$.content[*].username").value(hasItem("recent-search-other2")));
+    }
+
+    @Test
+    void search_noQueryParam_returnsRecentUsers() throws Exception {
+        User me = createUser("no-param-recent-me", "Me");
+        createUser("no-param-recent-other", "Other");
+
+        mockMvc.perform(get("/api/users/search")
+                .header("Authorization", bearer(me)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[*].username").value(hasItem("no-param-recent-other")));
+    }
+
+    // isFriend flag populated based on friendship
     @Test
     void search_isFriendFlagFalseForStranger() throws Exception {
         User me = createUser("fl-me", "Me");

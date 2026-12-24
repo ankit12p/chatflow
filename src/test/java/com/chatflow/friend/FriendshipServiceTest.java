@@ -21,6 +21,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import org.springframework.data.domain.PageImpl;
+
 @ExtendWith(MockitoExtension.class)
 class FriendshipServiceTest {
 
@@ -151,7 +153,7 @@ class FriendshipServiceTest {
         dave.setPassword("$2a$h"); dave.setEmail("dave@x.com");
 
         when(friendshipRepository.findFriendIdsForUser(1L)).thenReturn(java.util.Set.of());
-        when(userRepository.findRecentUsersExcludingSelf(eq(1L), any())).thenReturn(List.of(dave));
+        when(userRepository.findRecentUsersExcludingSelf(eq(1L), any())).thenReturn(new PageImpl<>(List.of(dave)));
 
         List<FriendshipSuggestionResponse> suggestions = service.getSuggestions(alice, 6);
 

@@ -24,22 +24,20 @@ public class UserSearchService {
         this.friendshipRepository = friendshipRepository;
     }
 
+    /**
+     * Search users. When query is empty/blank, returns recent users (newest first, excluding self).
+     * isFriend flag is always populated so the UI can show "Message" vs "Add friend".
+     */
     @Transactional(readOnly = true)
     public UserSearchPageResponse search(String query, Long currentUserId, int page, int size) {
-        if (query == null || query.trim().isEmpty()) {
-            return new UserSearchPageResponse(List.of(), 0, size, 0, 0);
-        }
-
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
 
-        Page<User> result = userRepository.searchByUsernameOrDisplayName(
-            query.trim(),
-            currentUserId,
-            PageRequest.of(safePage, safeSize)
-        );
+        boolean hasQuery = query != null && !query.trim().isEmpty();
+        Page<User> result = hasQuery
+            ? userRepository.searchByUsernameOrDisplayName(query.trim(), currentUserId, PageRequest.of(safePage, safeSize))
+            : userRepository.findRecentUsersExcludingSelf(currentUserId, PageRequest.of(safePage, safeSize));
 
-        // One query for all friend IDs of the current user, then in-memory lookup
         Set<Long> friendIds = friendshipRepository.findFriendIdsForUser(currentUserId);
 
         List<UserSearchResult> content = result.getContent().stream()

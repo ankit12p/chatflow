@@ -22,7 +22,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
 
     @Query("SELECT u FROM User u WHERE u.id <> :me ORDER BY u.id DESC")
-    List<User> findRecentUsersExcludingSelf(@Param("me") Long me, Pageable pageable);
+    Page<User> findRecentUsersExcludingSelf(@Param("me") Long me, Pageable pageable);
 
     /**
      * Case-insensitive substring search on username OR displayName.
