@@ -1,5 +1,7 @@
 package com.chatflow.room;
 
+import com.chatflow.presence.OnlineUsersResponse;
+import com.chatflow.presence.PresenceService;
 import com.chatflow.room.dto.CreateRoomRequest;
 import com.chatflow.room.dto.RoomMemberResponse;
 import com.chatflow.room.dto.RoomResponse;
@@ -13,6 +15,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/rooms")
@@ -21,9 +24,11 @@ import java.util.List;
 public class RoomController {
 
     private final RoomService roomService;
+    private final PresenceService presenceService;
 
-    public RoomController(RoomService roomService) {
+    public RoomController(RoomService roomService, PresenceService presenceService) {
         this.roomService = roomService;
+        this.presenceService = presenceService;
     }
 
     @PostMapping
@@ -67,5 +72,15 @@ public class RoomController {
     @Operation(summary = "List members of a room")
     public ResponseEntity<List<RoomMemberResponse>> listMembers(@PathVariable Long id) {
         return ResponseEntity.ok(roomService.listMembers(id));
+    }
+
+    @GetMapping("/{id}/online")
+    @Operation(summary = "Get usernames of users currently online in this room")
+    public ResponseEntity<OnlineUsersResponse> getOnlineUsers(
+        @PathVariable Long id,
+        @AuthenticationPrincipal User user
+    ) {
+        Set<String> users = presenceService.getOnlineUsers(id, user);
+        return ResponseEntity.ok(new OnlineUsersResponse(id, users.size(), users));
     }
 }
