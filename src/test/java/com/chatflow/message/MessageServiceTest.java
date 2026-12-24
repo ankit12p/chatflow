@@ -1,8 +1,10 @@
 package com.chatflow.message;
 
 import com.chatflow.message.dto.MessagePageResponse;
+import com.chatflow.message.dto.MessageResponse;
 import com.chatflow.room.ChatRoom;
 import com.chatflow.room.ChatRoomRepository;
+import com.chatflow.room.NotRoomMemberException;
 import com.chatflow.room.PrivateRoomJoinException;
 import com.chatflow.room.RoomMemberRepository;
 import com.chatflow.room.RoomNotFoundException;
@@ -10,11 +12,13 @@ import com.chatflow.user.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.time.Instant;
 import java.util.List;
@@ -24,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +37,7 @@ class MessageServiceTest {
     @Mock private MessageRepository messageRepository;
     @Mock private ChatRoomRepository chatRoomRepository;
     @Mock private RoomMemberRepository roomMemberRepository;
+    @Mock private SimpMessagingTemplate messagingTemplate;
 
     private MessageService messageService;
     private User alice;
@@ -41,7 +47,7 @@ class MessageServiceTest {
 
     @BeforeEach
     void setUp() {
-        messageService = new MessageService(messageRepository, chatRoomRepository, roomMemberRepository);
+        messageService = new MessageService(messageRepository, chatRoomRepository, roomMemberRepository, messagingTemplate);
 
         alice = new User();
         alice.setId(1L);
@@ -83,6 +89,8 @@ class MessageServiceTest {
         m.setSentAt(Instant.now());
         return m;
     }
+
+    // ---------- history tests ----------
 
     @Test
     void getRoomHistory_publicRoom_anyUserCanRead() {
@@ -136,5 +144,55 @@ class MessageServiceTest {
         MessagePageResponse response = messageService.getRoomHistory(10L, bob, 0, 500);
 
         assertThat(response.size()).isEqualTo(100);
+    }
+
+    // ---------- send tests ----------
+
+    @Test
+    void sendMessage_savesAndBroadcasts() {
+        when(chatRoomRepository.findById(10L)).thenReturn(Optional.of(publicRoom));
+        when(roomMemberRepository.existsByRoomAndUser(publicRoom, alice)).thenReturn(true);
+        when(messageRepository.save(any(Message.class))).thenAnswer(inv -> {
+            Message m = inv.getArgument(0);
+            m.setId(99L);
+            m.setSentAt(Instant.now());
+            return m;
+        });
+
+        MessageResponse response = messageService.sendMessage(10L, alice, "  hello world  ");
+
+        assertThat(response.id()).isEqualTo(99L);
+        assertThat(response.content()).isEqualTo("hello world");
+        assertThat(response.senderUsername()).isEqualTo("alice");
+        assertThat(response.roomId()).isEqualTo(10L);
+
+        ArgumentCaptor<MessageResponse> captor = ArgumentCaptor.forClass(MessageResponse.class);
+        verify(messagingTemplate).convertAndSend(eq("/topic/room.10"), captor.capture());
+        assertThat(captor.getValue().content()).isEqualTo("hello world");
+    }
+
+    @Test
+    void sendMessage_nonMemberRejected() {
+        when(chatRoomRepository.findById(10L)).thenReturn(Optional.of(publicRoom));
+        when(roomMemberRepository.existsByRoomAndUser(publicRoom, bob)).thenReturn(false);
+
+        assertThatThrownBy(() -> messageService.sendMessage(10L, bob, "hi"))
+            .isInstanceOf(NotRoomMemberException.class)
+            .hasMessageContaining("bob");
+    }
+
+    @Test
+    void sendMessage_roomNotFound() {
+        when(chatRoomRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> messageService.sendMessage(99L, alice, "hi"))
+            .isInstanceOf(RoomNotFoundException.class);
+    }
+
+    @Test
+    void sendMessage_blankContentRejected() {
+        assertThatThrownBy(() -> messageService.sendMessage(10L, alice, "   "))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("blank");
     }
 }
