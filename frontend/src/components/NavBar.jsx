@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { updateProfile } from '../api/auth.js'
+import Avatar from './Avatar.jsx'
 
 export default function NavBar() {
   const { user, token, setAuth, logout } = useAuth()
@@ -43,6 +44,8 @@ export default function NavBar() {
     navigate('/login')
   }
 
+  const label = user?.displayName || user?.username || 'User'
+
   return (
     <>
       <nav className="navbar">
@@ -54,8 +57,14 @@ export default function NavBar() {
           <Link to="/users" className="nav-link">Find people</Link>
         </div>
         <div className="navbar-user">
-          <button type="button" onClick={openEditor} title="Edit profile">
-            {user?.displayName || user?.username}
+          <button
+            type="button"
+            onClick={openEditor}
+            title="Edit profile"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+          >
+            <Avatar name={label} src={user?.avatarUrl} size={24} />
+            <span>{label}</span>
           </button>
           <button type="button" onClick={onLogout}>Log out</button>
         </div>
